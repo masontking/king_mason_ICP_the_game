@@ -20,7 +20,9 @@ class Game:
         self.playing = True
         self.clock = pg.time.Clock()
         self.text_queue = []
-        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2]
+        self.inventory = [0,0,0,0,0,1,1,6]
+
 
     def load_data(self, map):
         self.game_dir = path.dirname(__file__) # game directory 
@@ -55,13 +57,13 @@ class Game:
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == '1':
-                    Wall(self, col, row, BGCOLOR, False)
+                    Wall(self, col, row, BGCOLOR)
                 if tile == '2':
-                    Wall(self, col, row, False, 'house')
+                    Wall(self, col, row, False)
                 if tile == '3':
-                    Building(self, col, row, 'barracks')
+                    Building(self, col, row, TILESIZE*2, TILESIZE)
                 if tile == 'p':
-                    BGSprite(self, col, row, PATHCOLOR, False)
+                    BGSprite(self, col, row, PATHCOLOR)
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == 'C':

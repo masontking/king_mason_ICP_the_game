@@ -7,8 +7,17 @@ from utils import *
 
 from random import randint
 from os import path
+from math import floor
 
 vec = pg.math.Vector2
+
+unit_stats = [{"name": "Spear", "melee": 12, "range": 2},
+              {"name": "Iron Sword & Bow", "melee": 8, "range": 8},
+              {"name": "Old Musket & Lance", "melee": 10, "range": 15},
+              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25},
+              {"name": "Cavalry", "melee": 25, "range": 0},
+              {"name": "Catapult", "melee": 0, "range": 22},
+              {"name": "Cannons", "melee": 0, "range": 36}]
 
 def collide_hit_rect(one, two):
     return one.hit_rect.colliderect(two.rect) # checks if colliderects are touching each other
@@ -57,40 +66,46 @@ def kill_all(group):
     for i in group.sprites(): # pygame documentation also helped with this
         i.kill()
 
+# this is the gold mine of my code. basic_initiation runs all the usual __init__ steps so I never have
+# to type the same 10 lines of code over again. written all by me with no help whatsoever.
+def basic_initiation(sprite, game, x, y, color, spritesheet, sheet_x, sheet_y, sheet_w, sheet_h, colorkey, groups):
+    sprite.groups = groups
+    Sprite.__init__(sprite, sprite.groups)
+    sprite.game = game
+    if color:
+        sprite.image = pg.Surface((sheet_w, sheet_h))
+        sprite.image.fill(color)
+    elif spritesheet:
+        sprite.spritesheet = Spritesheet(path.join(game.img_dir, spritesheet))
+        sprite.image = sprite.spritesheet.get_image(sheet_x, sheet_y, sheet_w, sheet_h)
+    sprite.rect = sprite.image.get_rect()
+    sprite.rect.x = x
+    sprite.rect.y = y
+    if colorkey:
+        sprite.image.set_colorkey(colorkey)
+
 class Player(Sprite):
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites
-        Sprite.__init__(self, self.groups) # initialize the sprite
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "spritesheet_brit.png")) # get the image from the spritesheet
-        self.image = self.spritesheet.get_image(0,0,TILESIZE,TILESIZE) # set sprite's image
-        self.image.set_colorkey(GRAY)
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE, 0, TILESIZE, TILESIZE, GRAY, game.all_sprites)
         self.load_images()
-        self.rect = self.image.get_rect()
         self.hit_rect = PLAYER_HIT_RECT # initialize hit rect
         self.vel = vec(0,0)
-        self.acc = vec(0,0)
-        self.coins = 0
         self.pos = vec(x*TILESIZE,y*TILESIZE)
         self.last_update = 0
         self.current_frame = 0
         self.building_collided = False
     def get_keys(self):
         # get events based on keys
-        # change acceleration baesd on keys
+        # change velocity baesd on keys
         keys = pg.key.get_pressed()
         if keys[pg.K_LEFT] or keys[pg.K_a]: # if a or left arrow is pressed, the player moves left.
             self.vel.x = -PLAYER_SPEED
-            # self.vel.x = -PLAYER_SPEED
         elif keys[pg.K_RIGHT] or keys[pg.K_d]: # if d or right arrow is pressed, the player moves right.
             self.vel.x = PLAYER_SPEED
-            # self.vel.x = PLAYER_SPEED
         elif keys[pg.K_UP] or keys[pg.K_w]: # if w or up arrow is pressed, the player moves up.
             self.vel.y = -PLAYER_SPEED
-            # self.vel.y = -PLAYER_SPEED
         elif keys[pg.K_DOWN] or keys[pg.K_s]: # if s or down arrow is pressed, the player moves down.
             self.vel.y = PLAYER_SPEED
-            # self.vel.y = PLAYER_SPEED
         
     def animate(self):
         # use the time element to get now
@@ -101,6 +116,7 @@ class Player(Sprite):
             if self.vel.x != 0 or self.vel.y != 0:
                 self.current_frame = (self.current_frame + 1) % len(self.walking_frames) # go to the next frame
                 self.image = self.walking_frames[self.current_frame]
+                # these determine where to rotate the player based on which direction you're headed.
                 if self.vel.x > 0:
                     self.image = pg.transform.rotate(self.image, 270)
                 if self.vel.x < 0:
@@ -130,10 +146,9 @@ class Player(Sprite):
                 Particle(self.game, hits[0].pos.x, hits[0].pos.y)
             self.coins += 1
             self.game.coin_snd.play()
-            self.game.score += 1
         if pg.sprite.spritecollide(self, self.game.all_buildings, False):
             if self.building_collided:
-                self.building_collided = False
+                self.building_collided = False # makes it so when you collide with the building, you only open 1 menu.
                 print('collided w building')
                 for i in range(2):
                     Barracks_Menu(self.game, i)
@@ -145,57 +160,55 @@ class Player(Sprite):
         self.hit_rect.centery = self.pos.y
         collide_with_walls(self, self.game.all_walls,'y','player')
         self.rect.center = self.hit_rect.center
+# This sprite is for controlling the menu popup that shows when you collide with the barracks building.
 class Barracks_Menu(Sprite):
     def __init__(self, game, part):
-        self.groups = game.all_sprites, game.all_barracksmenu
-        Sprite.__init__(self, self.groups)
-        self.game = game
         self.part = part
         if part == 0:
-            self.image = pg.Surface((WIDTH - 160, HEIGHT - 160))
-            self.image.fill(BLACK)
-            self.rect = self.image.get_rect()
-            self.rect.x = 80
-            self.rect.y = 80
+            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_barracksmenu))
+            card_amount = 0
+            for i in range(7):
+                if i in self.game.units:
+                    Unit_Card(self.game, 100 + card_amount * 144, 180, 2, (game.all_sprites, game.all_barracksmenu), i)
+                    card_amount += 1
+                    Barracks_Menu
         if part == 1:
-            self.image = pg.Surface((TILESIZE, TILESIZE))
-            self.image.fill(RED)
-            self.rect = self.image.get_rect()
-            self.rect.x = WIDTH - (80+TILESIZE)
-            self.rect.y = 80
-            self.pos = (self.rect.x, self.rect.y)
+            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', 0, TILESIZE*3, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_barracksmenu))
     def update(self):
         if self.part == 0:
             self.game.text_queue += [["BARRACKS", 50, WHITE, 210, 90]]
             self.game.text_queue += [["Units:", 30, WHITE, 130, 140]]
+            self.game.text_queue += [["Weapons in Inventory:", 30, WHITE, WIDTH/2, 420]]
+            inventory_place = 450
+            for i in range(7):
+                if i in self.game.inventory:
+                    self.game.text_queue += [[unit_stats[i]["name"] + " " + str(self.game.inventory.count(i)) + "x", 30, WHITE, WIDTH/2, inventory_place]]
+                    inventory_place += 30
         if self.part == 1:
-            if clicked_on_sprite(self.pos[0], self.pos[1], TILESIZE,TILESIZE):
+            if clicked_on_sprite(self.rect.x, self.rect.y, TILESIZE,TILESIZE):
                 kill_all(self.game.all_barracksmenu)
+class Unit_Card(Sprite):
+    def __init__(self, game, x, y, scale, groups, unit_id):
+        self.scale = scale
+        self.unit_id = unit_id
+        basic_initiation(self, game, x, y, False, 'unit_cards.png', unit_id * (TILESIZE*2), 0, TILESIZE*2, TILESIZE*3, False, groups)
+        self.image = pg.transform.scale(self.image, (TILESIZE*2*scale, TILESIZE*3*scale))
+        for i in range(0,len(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id)))):
+            Num(self.game, (x + 43*scale + i*6*scale), (y + 73*scale), scale, groups, int(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id))[i]))
+        for i in range(0,len(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id)))):
+            Num(self.game, (x + 43*scale + i*6*scale), (y + 83*scale), scale, groups, int(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id))[i]))
+        for i in range(0,len(str(self.game.units.count(self.unit_id)))):
+            Num(self.game, (x + 48*scale + i*6*scale), (y + 63*scale), scale, groups, int(str(self.game.units.count(self.unit_id))[i]))
+    def update(self):
+        self.game.text_queue += [[unit_stats[self.unit_id]["name"], 15, WHITE, self.rect.x+(TILESIZE*2)*(self.scale/2), self.rect.y+(TILESIZE*3)*self.scale]]
 
+class Num(Sprite):
+    def __init__(self, game, x, y, scale, groups, num):
+        basic_initiation(self, game, x, y, False, 'digital_numbers.png', num*5, 0, 5, 9, WHITE, groups)
+        self.image = pg.transform.scale(self.image, (5*scale, 9*scale))
 class Wall(Sprite):
-    def __init__(self, game, x, y, color, image):
-        self.groups = game.all_sprites, game.all_walls
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "spritesheet_brit.png")) # get the image from the spritesheet
-        if color:
-            self.image = pg.Surface((TILESIZE,TILESIZE))
-            self.image.fill(color)
-        if image:
-            if image == 'house':
-                self.image = self.spritesheet.get_image(0,TILESIZE,TILESIZE,TILESIZE)
-                self.image.set_colorkey(BLACK)
-        self.rect = self.image.get_rect()
-        self.vx, self.vy = 0,0
-        self.x = x*TILESIZE
-        self.y = y*TILESIZE
-        self.rect.x = self.x
-        self.rect.y = self.y
-        # self.last_update = 0
-        # self.current_frame = 0
-        print("initiated wall")
-        print(self.rect.x)
-        print(self.rect.y)
+    def __init__(self, game, x, y, color):
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, 'spritesheet_brit.png', 0, TILESIZE, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_walls))
 
 class Particle(Sprite):
     def __init__(self, game, x, y):
@@ -301,30 +314,9 @@ class Coin(Sprite):
 
 
 class BGSprite(Sprite): # this is for sprites that don't have a function. They are just there for asthetics.
-    def __init__(self, game, x, y, color, image):
-        self.groups = game.all_sprites
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        if color:
-            self.image = pg.Surface((TILESIZE,TILESIZE))
-            self.image.fill(color)
-        self.x = x*TILESIZE
-        self.y = y*TILESIZE
-        self.rect = self.image.get_rect()
-        self.rect.x = self.x
-        self.rect.y = self.y
+    def __init__(self, game, x, y, color):
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, False, 0, 0, TILESIZE, TILESIZE, False, game.all_sprites)
+
 class Building(Sprite):
-    def __init__(self, game, x, y, image):
-        self.groups = game.all_sprites, game.all_buildings
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "spritesheet_brit.png")) # get the image from the spritesheet
-        if image == 'barracks':
-            self.image = self.spritesheet.get_image(TILESIZE*2,TILESIZE,TILESIZE*2,TILESIZE*2)
-            self.image.set_colorkey(BLACK)
-        self.rect = self.image.get_rect()
-        self.vx, self.vy = 0,0
-        self.x = (x*TILESIZE)
-        self.y = (y*TILESIZE)
-        self.rect.x = self.x
-        self.rect.y = self.y
+    def __init__(self, game, x, y, sheet_x, sheet_y):
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings))

@@ -5,7 +5,7 @@ WIDTH = 1024
 HEIGHT = 768
 TITLE = "THE game."
 TILESIZE = 32
-FPS = 30
+FPS = 60
 
 # colors
 BGCOLOR = (0,180,0)
