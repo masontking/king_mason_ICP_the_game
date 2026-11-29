@@ -20,8 +20,8 @@ class Game:
         self.playing = True
         self.clock = pg.time.Clock()
         self.text_queue = []
-        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2]
-        self.inventory = [0,0,0,0,0,1,1,6]
+        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        self.inventory = [1,1,1,1,1]
 
 
     def load_data(self, map):
@@ -54,6 +54,7 @@ class Game:
         self.all_particles = pg.sprite.Group() # creates a group where particle data will coincide
         self.all_buildings = pg.sprite.Group() # creates a group where building data will coincide
         self.all_barracksmenu = pg.sprite.Group() # you get the idea at this point.
+        self.all_upgmenu = pg.sprite.Group()
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
                 if tile == '1':

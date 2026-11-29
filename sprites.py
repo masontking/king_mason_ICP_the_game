@@ -55,11 +55,17 @@ def collide_with_walls(sprite, group, dir, collidingObj):
                 print('x collide')
             sprite.hit_rect.centery = sprite.pos.y
 # checks if you've clicked on an object, returns true if so. Credit to the pygame documentation fot the pg.mouse.get_pos(), it helped a lot developing this function!
-def clicked_on_sprite(x, y, w, h):
-    if pg.mouse.get_pressed()[0] and x < pg.mouse.get_pos()[0] and x + w > pg.mouse.get_pos()[0] and y < pg.mouse.get_pos()[1] and y + h > pg.mouse.get_pos()[1]:
-        return True
-    else:
-        return False
+def clicked_on_sprite(sprite, length):
+    if length == 'short':
+        if pg.mouse.get_just_pressed()[0] and sprite.rect.x < pg.mouse.get_pos()[0] and sprite.rect.x + sprite.dimensions.x * sprite.scale > pg.mouse.get_pos()[0] and sprite.rect.y < pg.mouse.get_pos()[1] and sprite.rect.y + sprite.dimensions.y * sprite.scale > pg.mouse.get_pos()[1]:
+            return True
+        else:
+            return False
+    elif length == 'long':
+        if pg.mouse.get_pressed()[0] and sprite.rect.x < pg.mouse.get_pos()[0] and sprite.rect.x + sprite.dimensions.x * sprite.scale > pg.mouse.get_pos()[0] and sprite.rect.y < pg.mouse.get_pos()[1] and sprite.rect.y + sprite.dimensions.y * sprite.scale > pg.mouse.get_pos()[1]:
+            return True
+        else:
+            return False
 
 # deletes all of the sprites in a group
 def kill_all(group):
@@ -68,7 +74,7 @@ def kill_all(group):
 
 # this is the gold mine of my code. basic_initiation runs all the usual __init__ steps so I never have
 # to type the same 10 lines of code over again. written all by me with no help whatsoever.
-def basic_initiation(sprite, game, x, y, color, spritesheet, sheet_x, sheet_y, sheet_w, sheet_h, colorkey, groups):
+def basic_initiation(sprite, game, x, y, color, spritesheet, sheet_x, sheet_y, sheet_w, sheet_h, colorkey, groups, scale):
     sprite.groups = groups
     Sprite.__init__(sprite, sprite.groups)
     sprite.game = game
@@ -78,15 +84,18 @@ def basic_initiation(sprite, game, x, y, color, spritesheet, sheet_x, sheet_y, s
     elif spritesheet:
         sprite.spritesheet = Spritesheet(path.join(game.img_dir, spritesheet))
         sprite.image = sprite.spritesheet.get_image(sheet_x, sheet_y, sheet_w, sheet_h)
+        sprite.image = pg.transform.scale(sprite.image, (sheet_w*scale, sheet_h*scale))
+    sprite.scale = scale
     sprite.rect = sprite.image.get_rect()
     sprite.rect.x = x
     sprite.rect.y = y
+    sprite.dimensions = vec(sheet_w, sheet_h)
     if colorkey:
         sprite.image.set_colorkey(colorkey)
 
 class Player(Sprite):
     def __init__(self, game, x, y):
-        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE, 0, TILESIZE, TILESIZE, GRAY, game.all_sprites)
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE, 0, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
         self.load_images()
         self.hit_rect = PLAYER_HIT_RECT # initialize hit rect
         self.vel = vec(0,0)
@@ -165,50 +174,96 @@ class Barracks_Menu(Sprite):
     def __init__(self, game, part):
         self.part = part
         if part == 0:
-            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_barracksmenu))
+            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_barracksmenu), 1)
             card_amount = 0
+            tile_amount = 0
             for i in range(7):
                 if i in self.game.units:
-                    Unit_Card(self.game, 100 + card_amount * 144, 180, 2, (game.all_sprites, game.all_barracksmenu), i)
+                    Unit_Card(self.game, 100 + card_amount * 144, 180, 2, (game.all_sprites, game.all_barracksmenu), i, True)
                     card_amount += 1
-                    Barracks_Menu
+                if i in self.game.inventory:
+                    Weapon_Tile(self.game, 100 + tile_amount * 72, 505, 2, (game.all_sprites, game.all_barracksmenu), i, ['show text'])
+                    tile_amount += 1
         if part == 1:
-            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', 0, TILESIZE*3, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_barracksmenu))
+            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*4, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_barracksmenu), 1)
     def update(self):
         if self.part == 0:
             self.game.text_queue += [["BARRACKS", 50, WHITE, 210, 90]]
             self.game.text_queue += [["Units:", 30, WHITE, 130, 140]]
-            self.game.text_queue += [["Weapons in Inventory:", 30, WHITE, WIDTH/2, 420]]
-            inventory_place = 450
-            for i in range(7):
-                if i in self.game.inventory:
-                    self.game.text_queue += [[unit_stats[i]["name"] + " " + str(self.game.inventory.count(i)) + "x", 30, WHITE, WIDTH/2, inventory_place]]
-                    inventory_place += 30
+            self.game.text_queue += [["Weapons in Inventory:", 30, WHITE, 220, 470]]
         if self.part == 1:
-            if clicked_on_sprite(self.rect.x, self.rect.y, TILESIZE,TILESIZE):
+            if clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_barracksmenu)
 class Unit_Card(Sprite):
-    def __init__(self, game, x, y, scale, groups, unit_id):
-        self.scale = scale
+    def __init__(self, game, x, y, scale, groups, unit_id, upgrading_possible):
         self.unit_id = unit_id
-        basic_initiation(self, game, x, y, False, 'unit_cards.png', unit_id * (TILESIZE*2), 0, TILESIZE*2, TILESIZE*3, False, groups)
-        self.image = pg.transform.scale(self.image, (TILESIZE*2*scale, TILESIZE*3*scale))
+        self.upgrading_possible = upgrading_possible
+        basic_initiation(self, game, x, y, False, 'unit_cards.png', unit_id * (TILESIZE*2), 0, TILESIZE*2, TILESIZE*3, False, groups, scale)
         for i in range(0,len(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 43*scale + i*6*scale), (y + 73*scale), scale, groups, int(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id))[i]))
         for i in range(0,len(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 43*scale + i*6*scale), (y + 83*scale), scale, groups, int(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id))[i]))
         for i in range(0,len(str(self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 48*scale + i*6*scale), (y + 63*scale), scale, groups, int(str(self.game.units.count(self.unit_id))[i]))
+        if upgrading_possible:
+            Upgrade_Button(self.game, x, y + 194, 2, groups, unit_id)
     def update(self):
-        self.game.text_queue += [[unit_stats[self.unit_id]["name"], 15, WHITE, self.rect.x+(TILESIZE*2)*(self.scale/2), self.rect.y+(TILESIZE*3)*self.scale]]
+        if self.upgrading_possible:
+            self.game.text_queue += [[unit_stats[self.unit_id]["name"], 15, WHITE, self.rect.x+(TILESIZE*2)*(self.scale/2), self.rect.y+(TILESIZE*3)*self.scale+TILESIZE*self.scale]]
+class Weapon_Tile(Sprite):
+    def __init__(self, game, x, y, scale, groups, weapon_id, modifiers):
+        self.modifiers = modifiers
+        self.weapon_id = weapon_id
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*4, TILESIZE, TILESIZE, False, groups, scale)
+    def update(self):
+        if 'show text' in self.modifiers:
+            self.game.text_queue += [[str(self.game.inventory.count(self.weapon_id)) + "x", 15*self.scale, WHITE, self.rect.x + 16 * self.scale, self.rect.y + TILESIZE * self.scale]]
+        if 'upgrade click' in self.modifiers:
+            if clicked_on_sprite(self, 'short'):
+                kill_all(self.game.all_upgmenu)
+                while self.modifiers[1]['unit id'] in self.game.units and self.weapon_id in self.game.inventory:
+                    self.game.units[self.game.units.index(self.modifiers[1]['unit id'])] = self.weapon_id
+                    self.game.inventory.pop(self.game.inventory.index(self.weapon_id))
+                kill_all(self.game.all_barracksmenu)
+                for i in range(2):
+                    Barracks_Menu(self.game, i)
+
+class Upgrade_Button(Sprite):
+    def __init__(self, game, x, y, scale, groups, unit_id):
+        self.unit_id = unit_id
+        self.run = False
+        for i in range(7):
+            if i in game.inventory and i > unit_id:
+                self.run = True
+        if self.run:
+            basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', 0, TILESIZE*3, TILESIZE*2, TILESIZE, False, groups, scale)
+        else:
+            basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE*2, TILESIZE*3, TILESIZE*2, TILESIZE, False, groups, scale)
+    def update(self):
+        if self.run:
+            if clicked_on_sprite(self, 'long'):
+                Upgrade_Menu(self.game, self.rect.x, self.rect.y-TILESIZE*3)
+                tile_x = self.rect.x + 8
+                tile_y = self.rect.y - TILESIZE*2.5
+                for i in range(7):
+                    if i in self.game.inventory and i > self.unit_id:
+                        Weapon_Tile(self.game, tile_x, tile_y, 1, (self.groups, self.game.all_upgmenu), i, ['upgrade click', {'unit id': self.unit_id}])
+                        tile_x += 40
+                        if tile_x == self.rect.x + 128:
+                            tile_x = self.rect.x + 8
+                            tile_y += TILESIZE*1.25
+            elif pg.mouse.get_just_pressed()[0] and not clicked_on_sprite(self, 'short'):
+                kill_all(self.game.all_upgmenu)
+class Upgrade_Menu(Sprite):
+    def __init__(self, game, x, y):
+        basic_initiation(self, game, x, y, BLACK, False, 0, 0, TILESIZE*4, TILESIZE*3, False, (game.all_sprites, game.all_upgmenu, game.all_barracksmenu), 1)
 
 class Num(Sprite):
     def __init__(self, game, x, y, scale, groups, num):
-        basic_initiation(self, game, x, y, False, 'digital_numbers.png', num*5, 0, 5, 9, WHITE, groups)
-        self.image = pg.transform.scale(self.image, (5*scale, 9*scale))
+        basic_initiation(self, game, x, y, False, 'digital_numbers.png', num*5, 0, 5, 9, WHITE, groups, scale)
 class Wall(Sprite):
     def __init__(self, game, x, y, color):
-        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, 'spritesheet_brit.png', 0, TILESIZE, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_walls))
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, 'spritesheet_brit.png', 0, TILESIZE, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_walls), 1)
 
 class Particle(Sprite):
     def __init__(self, game, x, y):
@@ -315,8 +370,8 @@ class Coin(Sprite):
 
 class BGSprite(Sprite): # this is for sprites that don't have a function. They are just there for asthetics.
     def __init__(self, game, x, y, color):
-        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, False, 0, 0, TILESIZE, TILESIZE, False, game.all_sprites)
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, False, 0, 0, TILESIZE, TILESIZE, False, game.all_sprites, 1)
 
 class Building(Sprite):
     def __init__(self, game, x, y, sheet_x, sheet_y):
-        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings))
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings), 1)
