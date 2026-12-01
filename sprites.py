@@ -11,13 +11,13 @@ from math import floor
 
 vec = pg.math.Vector2
 
-unit_stats = [{"name": "Spear", "melee": 12, "range": 2},
-              {"name": "Iron Sword & Bow", "melee": 8, "range": 8},
-              {"name": "Old Musket & Lance", "melee": 10, "range": 15},
-              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25},
-              {"name": "Cavalry", "melee": 25, "range": 0},
-              {"name": "Catapult", "melee": 0, "range": 22},
-              {"name": "Cannons", "melee": 0, "range": 36}]
+unit_stats = [{"name": "Spear", "melee": 12, "range": 2, "cost": 0},
+              {"name": "Iron Sword & Bow", "melee": 8, "range": 8, "cost": 4},
+              {"name": "Old Musket & Lance", "melee": 10, "range": 15, "cost": 8},
+              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25, "cost": 15},
+              {"name": "Cavalry", "melee": 28, "range": 0, "cost": 10},
+              {"name": "Catapult", "melee": 0, "range": 22, "cost": 9},
+              {"name": "Cannons", "melee": 0, "range": 36, "cost": 14}]
 
 def collide_hit_rect(one, two):
     return one.hit_rect.colliderect(two.rect) # checks if colliderects are touching each other
@@ -158,11 +158,15 @@ class Player(Sprite):
         if pg.sprite.spritecollide(self, self.game.all_buildings, False):
             if self.building_collided:
                 self.building_collided = False # makes it so when you collide with the building, you only open 1 menu.
-                print('collided w building')
-                for i in range(2):
-                    Barracks_Menu(self.game, i)
+                if pg.sprite.spritecollide(self, self.game.all_barracks, False):
+                    for i in range(2):
+                        Barracks_Menu(self.game, i)
+                if pg.sprite.spritecollide(self, self.game.all_armories, False):
+                    for i in range(4):
+                        Armory_Menu(self.game, i)
         else:
             self.building_collided = True
+
         self.animate()    
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls,'x','player')
@@ -172,7 +176,7 @@ class Player(Sprite):
 # This sprite is for controlling the menu popup that shows when you collide with the barracks building.
 class Barracks_Menu(Sprite):
     def __init__(self, game, part):
-        self.part = part
+        self.part = part # there are 2 parts: one is the background of the menu, the other is the red x at the top right corner.
         if part == 0:
             basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_barracksmenu), 1)
             card_amount = 0
@@ -194,16 +198,44 @@ class Barracks_Menu(Sprite):
         if self.part == 1:
             if clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_barracksmenu)
+class Armory_Menu(Sprite):
+    def __init__(self, game, part):
+        self.part = part # there are 2 parts: one is the background of the menu, the other is the red x at the top right corner.
+        if part == 0:
+            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_armorymenu), 1)
+        elif part == 1:
+            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*4, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_armorymenu), 1)
+        elif part == 2:
+            basic_initiation(self, game, 100, 180, False, 'spritesheet_brit.png', 0, TILESIZE*5, TILESIZE*4, TILESIZE, BLACK, (game.all_sprites, game.all_armorymenu), 4)
+            for i in range(4):
+                count = 0
+                for j in range(7):
+                    if j in self.game.country_market[i]['shop']:
+                        Weapon_Tile(self.game, 100+i*TILESIZE*4, 320+count*TILESIZE*2, 2, (game.all_sprites, game.all_armorymenu), j, ['show cost', i])
+                        count += 1
+        elif part == 3:
+            basic_initiation(self, game, 240, 90, False, 'spritesheet_brit.png', TILESIZE*5, TILESIZE*5, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_armorymenu), 2)
+    def update(self):
+        if self.part == 0:
+            self.game.text_queue += [["ARMORY:", 50, WHITE, 190, 90]]
+            self.game.text_queue += [["Weapons in Markets:", 30, WHITE, 210, 140]]
+        if self.part == 1:
+            if clicked_on_sprite(self, 'short'):
+                kill_all(self.game.all_armorymenu)
+# the unit card sprite will be used for multiple things, hence why I added so much variability in the code. Unit cards
+# show which units are in which places, like hanging out in the barracks or fighting against the British in a battle.
 class Unit_Card(Sprite):
     def __init__(self, game, x, y, scale, groups, unit_id, upgrading_possible):
         self.unit_id = unit_id
         self.upgrading_possible = upgrading_possible
         basic_initiation(self, game, x, y, False, 'unit_cards.png', unit_id * (TILESIZE*2), 0, TILESIZE*2, TILESIZE*3, False, groups, scale)
-        for i in range(0,len(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id)))):
+        # this jumble of colors is to do all of the calculations for how many units there are and how much melee and ranged
+        # damage they do. It will then make number sprites on the screen representing those values.
+        for i in range(len(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 43*scale + i*6*scale), (y + 73*scale), scale, groups, int(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id))[i]))
-        for i in range(0,len(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id)))):
+        for i in range(len(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 43*scale + i*6*scale), (y + 83*scale), scale, groups, int(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id))[i]))
-        for i in range(0,len(str(self.game.units.count(self.unit_id)))):
+        for i in range(len(str(self.game.units.count(self.unit_id)))):
             Num(self.game, (x + 48*scale + i*6*scale), (y + 63*scale), scale, groups, int(str(self.game.units.count(self.unit_id))[i]))
         if upgrading_possible:
             Upgrade_Button(self.game, x, y + 194, 2, groups, unit_id)
@@ -215,6 +247,8 @@ class Weapon_Tile(Sprite):
         self.modifiers = modifiers
         self.weapon_id = weapon_id
         basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*4, TILESIZE, TILESIZE, False, groups, scale)
+        if 'show cost' in self.modifiers:
+            Weapon_Cost_Sprite(self.game, x+TILESIZE*scale, y, scale, groups, weapon_id, self.modifiers[self.modifiers.index('show cost')+1])
     def update(self):
         if 'show text' in self.modifiers:
             self.game.text_queue += [[str(self.game.inventory.count(self.weapon_id)) + "x", 15*self.scale, WHITE, self.rect.x + 16 * self.scale, self.rect.y + TILESIZE * self.scale]]
@@ -224,10 +258,17 @@ class Weapon_Tile(Sprite):
                 while self.modifiers[1]['unit id'] in self.game.units and self.weapon_id in self.game.inventory:
                     self.game.units[self.game.units.index(self.modifiers[1]['unit id'])] = self.weapon_id
                     self.game.inventory.pop(self.game.inventory.index(self.weapon_id))
+                    self.game.inventory.append(self.modifiers[1]['unit id'])
                 kill_all(self.game.all_barracksmenu)
                 for i in range(2):
                     Barracks_Menu(self.game, i)
-
+class Weapon_Cost_Sprite(Sprite):
+    def __init__(self, game, x, y, scale, groups, weapon_id, country):
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE*4, TILESIZE*5, TILESIZE, TILESIZE, BLACK, groups, scale)
+        for i in range(len(str(unit_stats[weapon_id]['cost']))):
+            Num(game, x+19+6*scale*i, y+4, scale, groups, int(str(unit_stats[weapon_id]['cost'])[i]))
+        for i in range(len(str(game.country_market[country]['shop'].count(weapon_id)))):
+            Num(game, x+18*scale+6*scale*i, y+15*scale, scale, groups, int(str(game.country_market[country]['shop'].count(weapon_id))[i]))
 class Upgrade_Button(Sprite):
     def __init__(self, game, x, y, scale, groups, unit_id):
         self.unit_id = unit_id
@@ -373,5 +414,5 @@ class BGSprite(Sprite): # this is for sprites that don't have a function. They a
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, False, 0, 0, TILESIZE, TILESIZE, False, game.all_sprites, 1)
 
 class Building(Sprite):
-    def __init__(self, game, x, y, sheet_x, sheet_y):
-        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings), 1)
+    def __init__(self, game, x, y, sheet_x, sheet_y, building):
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings, eval('game.all_' + building)), 1)

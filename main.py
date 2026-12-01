@@ -22,6 +22,8 @@ class Game:
         self.text_queue = []
         self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
         self.inventory = [1,1,1,1,1]
+        self.country_market = [{'name': 'France', 'shop': [1,1,1,2,3,4,5,6], 'cooldown': 10}, {'name': 'Spain', 'shop': [2,3,3], 'cooldown': 14}, {'name': 'Netherlands', 'shop': [6,6], 'cooldown': 25}, {'name': 'Portugal', 'shop': [6,5,6,5], 'cooldown': 26}]
+        self.coins = 50
 
 
     def load_data(self, map):
@@ -54,6 +56,9 @@ class Game:
         self.all_particles = pg.sprite.Group() # creates a group where particle data will coincide
         self.all_buildings = pg.sprite.Group() # creates a group where building data will coincide
         self.all_barracksmenu = pg.sprite.Group() # you get the idea at this point.
+        self.all_armorymenu = pg.sprite.Group()
+        self.all_armories = pg.sprite.Group()
+        self.all_barracks = pg.sprite.Group()
         self.all_upgmenu = pg.sprite.Group()
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
@@ -62,7 +67,9 @@ class Game:
                 if tile == '2':
                     Wall(self, col, row, False)
                 if tile == '3':
-                    Building(self, col, row, TILESIZE*2, TILESIZE)
+                    Building(self, col, row, TILESIZE*2, TILESIZE, 'barracks')
+                if tile == '4':
+                    Building(self, col, row, TILESIZE*4, 0, 'armories')
                 if tile == 'p':
                     BGSprite(self, col, row, PATHCOLOR)
         for row, tiles in enumerate(self.map.data):
