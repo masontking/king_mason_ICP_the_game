@@ -242,7 +242,28 @@ class Industry_Menu(Sprite):
                 kill_all(self.game.all_industrymenu)
                 for i in range(4):
                     Industry_Menu(self.game, i, self.parent_sprite)
-
+class Battle_Menu(Sprite):
+    def __init__(self, game, part, stats):
+        self.part = part
+        if part == 0:
+            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_battlemenu), 1)
+            card_y = 0
+            card_x = 0
+            for i in range(7):
+                if i in stats['player units']:
+                    Unit_Card(game, 100 + card_x*TILESIZE*4, 150 + card_y * TILESIZE*6, 2, (game.all_sprites, game.all_battlemenu), i, False)
+                    card_x += 1
+                    if card_x == 6:
+                        card_y += 1
+                        card_x = 0
+        elif part == 1:
+            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*4, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_battlemenu), 1)
+    def update(self):
+        if self.part == 0:
+            self.game.text_queue += [["BATTLE:", 50, WHITE, 200, 90]]
+        if self.part == 1:
+            if clicked_on_sprite(self, 'short'):
+                kill_all(self.game.all_battlemenu)
 # the unit card sprite will be used for multiple things, hence why I added so much variability in the code. Unit cards
 # show which units are in which places, like hanging out in the barracks or fighting against the British in a battle.
 class Unit_Card(Sprite):
@@ -333,7 +354,13 @@ class Num(Sprite):
 class Wall(Sprite):
     def __init__(self, game, x, y, color):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, 'spritesheet_brit.png', 0, TILESIZE, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_walls), 1)
-
+class Battle(Sprite):
+    def __init__(self, game, x, y):
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', 0, TILESIZE*2, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
+    def update(self):
+        if clicked_on_sprite(self, 'short'):
+            for i in range(2):
+                Battle_Menu(self.game, i, {'player units': self.game.units, 'british units': []})
 class Particle(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_particles

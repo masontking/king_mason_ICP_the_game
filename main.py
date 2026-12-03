@@ -21,7 +21,7 @@ class Game:
         self.playing = True
         self.clock = pg.time.Clock()
         self.text_queue = []
-        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,3,4,5]
         self.inventory = [1,1,1,1,1]
         self.odds_queue = [1,2,5,2,5,4,4,3,3,4,6,4,6,3,3,6,4,3,6,4,3,3]
         self.odd_addition_cooldown = Cooldown()
@@ -31,7 +31,7 @@ class Game:
         self.coins = 50
         self.battle_cooldown = Cooldown()
         self.battle_cooldown.event_time = floor(pg.time.get_ticks()/1000)
-        self.battle_cooldown_wait = 100
+        self.battle_cooldown_wait = 1
         self.markets_cooldown = [Cooldown(),Cooldown(),Cooldown(),Cooldown()]
         for i in range(len(self.markets_cooldown)):
             self.markets_cooldown[i].event_time = floor(pg.time.get_ticks()/1000)
@@ -70,6 +70,7 @@ class Game:
         self.all_barracksmenu = pg.sprite.Group() # you get the idea at this point.
         self.all_armorymenu = pg.sprite.Group()
         self.all_industrymenu = pg.sprite.Group()
+        self.all_battlemenu = pg.sprite.Group()
         self.all_armories = pg.sprite.Group()
         self.all_barracks = pg.sprite.Group()
         self.all_industries = pg.sprite.Group()
@@ -142,10 +143,14 @@ class Game:
     def update(self):
         self.all_sprites.update()
         self.odd_addition_cooldown.ticking()
+        self.battle_cooldown.ticking()
         if self.odd_addition_cooldown.delta > 40:
             self.current_odds.append(self.odds_queue[0])
             self.odds_queue.pop(0)
             self.odd_addition_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        if self.battle_cooldown.delta > self.battle_cooldown_wait:
+            Battle(self, 32, 32)
+            self.battle_cooldown_wait = 1000
         for i in range(len(self.markets_cooldown)):
             self.markets_cooldown[i].ticking()
             if self.markets_cooldown[i].delta > self.country_market[i]['cooldown']:
