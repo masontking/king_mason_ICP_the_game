@@ -8,6 +8,7 @@ from os import path
 from settings import *
 from sprites import *
 from utils import *
+from random import choice
 
 class Game:
     def __init__(self):
@@ -22,8 +23,18 @@ class Game:
         self.text_queue = []
         self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
         self.inventory = [1,1,1,1,1]
-        self.country_market = [{'name': 'France', 'shop': [1,1,1,2,3,4,5,6], 'cooldown': 10}, {'name': 'Spain', 'shop': [2,3,3], 'cooldown': 14}, {'name': 'Netherlands', 'shop': [6,6], 'cooldown': 25}, {'name': 'Portugal', 'shop': [6,5,6,5], 'cooldown': 26}]
+        self.odds_queue = [1,2,5,2,5,4,4,3,3,4,6,4,6,3,3,6,4,3,6,4,3,3]
+        self.odd_addition_cooldown = Cooldown()
+        self.odd_addition_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        self.current_odds = [1,1]
+        self.country_market = [{'name': 'France', 'shop': [1,1,2 ], 'cooldown': 10}, {'name': 'Spain', 'shop': [1,1], 'cooldown': 14}, {'name': 'Netherlands', 'shop': [1], 'cooldown': 25}, {'name': 'Portugal', 'shop': [1], 'cooldown': 26}]
         self.coins = 50
+        self.battle_cooldown = Cooldown()
+        self.battle_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        self.battle_cooldown_wait = 100
+        self.markets_cooldown = [Cooldown(),Cooldown(),Cooldown(),Cooldown()]
+        for i in range(len(self.markets_cooldown)):
+            self.markets_cooldown[i].event_time = floor(pg.time.get_ticks()/1000)
 
 
     def load_data(self, map):
@@ -50,6 +61,7 @@ class Game:
     def new(self):
         self.load_data('map.txt')
         self.all_sprites = pg.sprite.Group() # creates a group where the sprites data will coincide
+        self.players = pg.sprite.Group()
         self.all_walls = pg.sprite.Group() # creates a group where the wall sprites data will coincide
         self.all_mobs = pg.sprite.Group() # creates a group where the enemy sprites data will coincide
         self.all_coins = pg.sprite.Group() # creates a group where the coin sprites data will coincide
@@ -57,8 +69,10 @@ class Game:
         self.all_buildings = pg.sprite.Group() # creates a group where building data will coincide
         self.all_barracksmenu = pg.sprite.Group() # you get the idea at this point.
         self.all_armorymenu = pg.sprite.Group()
+        self.all_industrymenu = pg.sprite.Group()
         self.all_armories = pg.sprite.Group()
         self.all_barracks = pg.sprite.Group()
+        self.all_industries = pg.sprite.Group()
         self.all_upgmenu = pg.sprite.Group()
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
@@ -70,6 +84,8 @@ class Game:
                     Building(self, col, row, TILESIZE*2, TILESIZE, 'barracks')
                 if tile == '4':
                     Building(self, col, row, TILESIZE*4, 0, 'armories')
+                if tile == '5':
+                    Building(self, col, row, TILESIZE*4, TILESIZE*2, 'industries')
                 if tile == 'p':
                     BGSprite(self, col, row, PATHCOLOR)
         for row, tiles in enumerate(self.map.data):
@@ -125,6 +141,16 @@ class Game:
     # just update the sprites, man
     def update(self):
         self.all_sprites.update()
+        self.odd_addition_cooldown.ticking()
+        if self.odd_addition_cooldown.delta > 40:
+            self.current_odds.append(self.odds_queue[0])
+            self.odds_queue.pop(0)
+            self.odd_addition_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        for i in range(len(self.markets_cooldown)):
+            self.markets_cooldown[i].ticking()
+            if self.markets_cooldown[i].delta > self.country_market[i]['cooldown']:
+                self.markets_cooldown[i].event_time = floor(pg.time.get_ticks()/1000)
+                self.country_market[i]['shop'].append(choice(self.current_odds))
 
 # run the game :D
 if __name__ == "__main__":

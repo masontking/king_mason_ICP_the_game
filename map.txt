@@ -2,8 +2,8 @@
 1------------------------------1
 1------------------------------1
 1--pppppppppppppppppppppppppp--1
-1--p222222222pp22p2222222pp2p--1
-1--p2p2222222pp22p2222222pp2p--1
+1--p225-22222pp22p2222222pp2p--1
+1--p2p--22222pp22p2222222pp2p--1
 1--p2p2ppppp2pp22pppppppppp2p--1
 1--p2p222p222pp22p2222222pp2p--1
 1--p2ppppppppppppp2222222pppp--1
@@ -12,8 +12,8 @@
 1--p22222222pppp--2222222222p--1
 1--pppppppppppppppppppppppppp--1
 1--pppppppppppppppppppppppppp--1
-1--p22p22222pppp22222p222222p--1
-1--p22p222222pp222222p222222p--1
+1--p22p22222pppp22222p5-2222p--1
+1--p22p222222pp222222p--2222p--1
 1--p22p2ppppppppppppppppppppp--1
 1-Pp4-p2p2222pp222222p222222p--1
 1--p--ppppppppp22ppppppppp22p--1

@@ -95,7 +95,7 @@ def basic_initiation(sprite, game, x, y, color, spritesheet, sheet_x, sheet_y, s
 
 class Player(Sprite):
     def __init__(self, game, x, y):
-        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE, 0, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
+        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE, 0, TILESIZE, TILESIZE, GRAY, (game.all_sprites, game.players), 1)
         self.load_images()
         self.hit_rect = PLAYER_HIT_RECT # initialize hit rect
         self.vel = vec(0,0)
@@ -155,17 +155,7 @@ class Player(Sprite):
                 Particle(self.game, hits[0].pos.x, hits[0].pos.y)
             self.coins += 1
             self.game.coin_snd.play()
-        if pg.sprite.spritecollide(self, self.game.all_buildings, False):
-            if self.building_collided:
-                self.building_collided = False # makes it so when you collide with the building, you only open 1 menu.
-                if pg.sprite.spritecollide(self, self.game.all_barracks, False):
-                    for i in range(2):
-                        Barracks_Menu(self.game, i)
-                if pg.sprite.spritecollide(self, self.game.all_armories, False):
-                    for i in range(4):
-                        Armory_Menu(self.game, i)
-        else:
-            self.building_collided = True
+        
 
         self.animate()    
         self.hit_rect.centerx = self.pos.x
@@ -200,7 +190,8 @@ class Barracks_Menu(Sprite):
                 kill_all(self.game.all_barracksmenu)
 class Armory_Menu(Sprite):
     def __init__(self, game, part):
-        self.part = part # there are 2 parts: one is the background of the menu, the other is the red x at the top right corner.
+        self.part = part # there are 4 parts: one is the background of the menu, one is the red x at the top right corner,
+        # one is the sprite with the countries, and one is the counter of how much money you have.
         if part == 0:
             basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_armorymenu), 1)
         elif part == 1:
@@ -211,10 +202,12 @@ class Armory_Menu(Sprite):
                 count = 0
                 for j in range(7):
                     if j in self.game.country_market[i]['shop']:
-                        Weapon_Tile(self.game, 100+i*TILESIZE*4, 320+count*TILESIZE*2, 2, (game.all_sprites, game.all_armorymenu), j, ['show cost', i])
+                        Weapon_Tile(self.game, 100+i*TILESIZE*4, 320+count*TILESIZE*2, 2, (game.all_sprites, game.all_armorymenu), j, ['show cost', i, 'buy on click'])
                         count += 1
         elif part == 3:
-            basic_initiation(self, game, 240, 90, False, 'spritesheet_brit.png', TILESIZE*5, TILESIZE*5, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_armorymenu), 2)
+            basic_initiation(self, game, 400, 90, False, 'spritesheet_brit.png', TILESIZE*5, TILESIZE*5, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_armorymenu), 2)
+            for i in range(len(str(game.coins))):
+                Num(game, 456+44*i, 90, (TILESIZE*2)/9, (game.all_sprites, game.all_armorymenu), int(str(game.coins)[i]))
     def update(self):
         if self.part == 0:
             self.game.text_queue += [["ARMORY:", 50, WHITE, 190, 90]]
@@ -222,6 +215,34 @@ class Armory_Menu(Sprite):
         if self.part == 1:
             if clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_armorymenu)
+class Industry_Menu(Sprite):
+    def __init__(self, game, part, parent_sprite):
+        self.part = part
+        self.parent_sprite = parent_sprite
+        if part == 0:
+            basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_industrymenu), 1)
+        elif part == 1:
+            basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*4, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_industrymenu), 1)
+        elif part == 2:
+            basic_initiation(self, game, 400, 90, False, 'spritesheet_brit.png', TILESIZE*5, TILESIZE*5, TILESIZE, TILESIZE, BLACK, (game.all_sprites, game.all_industrymenu), 2)
+            for i in range(len(str(parent_sprite.profit))):
+                Num(game, 456+44*i, 90, (TILESIZE*2)/9, (game.all_sprites, game.all_industrymenu), int(str(parent_sprite.profit)[i]))
+        elif part == 3:
+            basic_initiation(self, game, 90, 350, False, 'spritesheet_brit.png', TILESIZE*6, TILESIZE*5, TILESIZE*2, TILESIZE, False, (game.all_sprites, game.all_industrymenu), 3)
+    def update(self):
+        if self.part == 0:
+            self.game.text_queue += [["INDUSTRY:", 50, WHITE, 200, 90]]
+        if self.part == 1:
+            if clicked_on_sprite(self, 'short'):
+                kill_all(self.game.all_industrymenu)
+        if self.part == 3:
+            if clicked_on_sprite(self, 'short'):
+                self.game.coins += self.parent_sprite.profit
+                self.parent_sprite.profit = 0
+                kill_all(self.game.all_industrymenu)
+                for i in range(4):
+                    Industry_Menu(self.game, i, self.parent_sprite)
+
 # the unit card sprite will be used for multiple things, hence why I added so much variability in the code. Unit cards
 # show which units are in which places, like hanging out in the barracks or fighting against the British in a battle.
 class Unit_Card(Sprite):
@@ -262,6 +283,13 @@ class Weapon_Tile(Sprite):
                 kill_all(self.game.all_barracksmenu)
                 for i in range(2):
                     Barracks_Menu(self.game, i)
+        if 'buy on click' in self.modifiers and clicked_on_sprite(self, 'short') and self.game.coins >= unit_stats[self.weapon_id]['cost']:
+            self.game.inventory.append(self.weapon_id)
+            self.game.country_market[self.modifiers[self.modifiers.index('buy on click')-1]]['shop'].pop(self.game.country_market[self.modifiers[self.modifiers.index('buy on click')-1]]['shop'].index(self.weapon_id))
+            self.game.coins -= unit_stats[self.weapon_id]['cost']
+            kill_all(self.game.all_armorymenu)
+            for i in range(4):
+                Armory_Menu(self.game, i)
 class Weapon_Cost_Sprite(Sprite):
     def __init__(self, game, x, y, scale, groups, weapon_id, country):
         basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE*4, TILESIZE*5, TILESIZE, TILESIZE, BLACK, groups, scale)
@@ -416,3 +444,30 @@ class BGSprite(Sprite): # this is for sprites that don't have a function. They a
 class Building(Sprite):
     def __init__(self, game, x, y, sheet_x, sheet_y, building):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings, eval('game.all_' + building)), 1)
+        self.building = building
+        self.player_collided = True
+        if building == 'industries':
+            self.method = randint(0,1)
+            self.cooldown = Cooldown()
+            self.cooldown.event_time = floor(pg.time.get_ticks()/1000)
+            self.profit = 0
+    def update(self):
+        if self.building == 'industries':
+            self.cooldown.ticking()
+            if self.cooldown.delta > 9:
+                self.cooldown.event_time = floor(pg.time.get_ticks()/1000)
+                self.profit += 5
+        if pg.sprite.spritecollide(self, self.game.players, False):
+            if self.player_collided:
+                self.player_collided = False # makes it so when the player collides with the building, you only open 1 menu.
+                if self.building == 'barracks':
+                    for i in range(2):
+                        Barracks_Menu(self.game, i)
+                elif self.building == 'armories':
+                    for i in range(4):
+                        Armory_Menu(self.game, i)
+                elif self.building == 'industries':
+                    for i in range(4):
+                        Industry_Menu(self.game, i, self)
+        else:
+            self.player_collided = True
