@@ -21,14 +21,16 @@ class Game:
         self.playing = True
         self.clock = pg.time.Clock()
         self.text_queue = []
-        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,3,4,5]
+        self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
         self.inventory = [1,1,1,1,1]
-        self.odds_queue = [1,2,5,2,5,4,4,3,3,4,6,4,6,3,3,6,4,3,6,4,3,3]
+        self.odds_queue = [2,5,2,5,4,4,3,3,4,6,4,6,3,3,6,4,3,6,4,3,3]
         self.odd_addition_cooldown = Cooldown()
         self.odd_addition_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         self.current_odds = [1,1]
         self.country_market = [{'name': 'France', 'shop': [1,1,2 ], 'cooldown': 10}, {'name': 'Spain', 'shop': [1,1], 'cooldown': 14}, {'name': 'Netherlands', 'shop': [1], 'cooldown': 25}, {'name': 'Portugal', 'shop': [1], 'cooldown': 26}]
         self.coins = 50
+        self.new_unit = Cooldown()
+        self.new_unit.event_time = floor(pg.time.get_ticks()/1000)
         self.battle_cooldown = Cooldown()
         self.battle_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         self.battle_cooldown_wait = 1
@@ -60,6 +62,7 @@ class Game:
 
     def new(self):
         self.load_data('map.txt')
+        self.upgrade_tree = Map(path.join(path.dirname(__file__), 'upgrade_tree.txt'))
         self.all_sprites = pg.sprite.Group() # creates a group where the sprites data will coincide
         self.players = pg.sprite.Group()
         self.all_walls = pg.sprite.Group() # creates a group where the wall sprites data will coincide

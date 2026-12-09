@@ -57,6 +57,7 @@ def collide_with_walls(sprite, group, dir, collidingObj):
 # checks if you've clicked on an object, returns true if so. Credit to the pygame documentation fot the pg.mouse.get_pos(), it helped a lot developing this function!
 def clicked_on_sprite(sprite, length):
     if length == 'short':
+        # checks the position of the mouse and if it's clicked down
         if pg.mouse.get_just_pressed()[0] and sprite.rect.x < pg.mouse.get_pos()[0] and sprite.rect.x + sprite.dimensions.x * sprite.scale > pg.mouse.get_pos()[0] and sprite.rect.y < pg.mouse.get_pos()[1] and sprite.rect.y + sprite.dimensions.y * sprite.scale > pg.mouse.get_pos()[1]:
             return True
         else:
@@ -288,13 +289,19 @@ class Weapon_Tile(Sprite):
     def __init__(self, game, x, y, scale, groups, weapon_id, modifiers):
         self.modifiers = modifiers
         self.weapon_id = weapon_id
-        basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*4, TILESIZE, TILESIZE, False, groups, scale)
+        if 'upgrade click' in modifiers:
+            if modifiers[1]['upgradeable']:
+                basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*4, TILESIZE, TILESIZE, False, groups, scale)
+            else:
+                basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*6, TILESIZE, TILESIZE, False, groups, scale)
+        else:
+            basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', weapon_id*TILESIZE, TILESIZE*4, TILESIZE, TILESIZE, False, groups, scale)
         if 'show cost' in self.modifiers:
             Weapon_Cost_Sprite(self.game, x+TILESIZE*scale, y, scale, groups, weapon_id, self.modifiers[self.modifiers.index('show cost')+1])
     def update(self):
         if 'show text' in self.modifiers:
             self.game.text_queue += [[str(self.game.inventory.count(self.weapon_id)) + "x", 15*self.scale, WHITE, self.rect.x + 16 * self.scale, self.rect.y + TILESIZE * self.scale]]
-        if 'upgrade click' in self.modifiers:
+        if 'upgrade click' in self.modifiers and self.modifiers[1]['upgradeable']:
             if clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_upgmenu)
                 while self.modifiers[1]['unit id'] in self.game.units and self.weapon_id in self.game.inventory:
@@ -331,22 +338,22 @@ class Upgrade_Button(Sprite):
             basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', TILESIZE*2, TILESIZE*3, TILESIZE*2, TILESIZE, False, groups, scale)
     def update(self):
         if self.run:
+            unit_row = 999
+            unit_col = 999
             if clicked_on_sprite(self, 'long'):
-                Upgrade_Menu(self.game, self.rect.x, self.rect.y-TILESIZE*3)
-                tile_x = self.rect.x + 8
-                tile_y = self.rect.y - TILESIZE*2.5
-                for i in range(7):
-                    if i in self.game.inventory and i > self.unit_id:
-                        Weapon_Tile(self.game, tile_x, tile_y, 1, (self.groups, self.game.all_upgmenu), i, ['upgrade click', {'unit id': self.unit_id}])
-                        tile_x += 40
-                        if tile_x == self.rect.x + 128:
-                            tile_x = self.rect.x + 8
-                            tile_y += TILESIZE*1.25
+                Upgrade_Menu(self.game, self.rect.x, self.rect.y-TILESIZE*5)
+                for row, tiles in enumerate(self.game.upgrade_tree.data):
+                    if str(self.unit_id) in tiles:
+                        unit_row = row
+                        unit_col = tiles.index(str(self.unit_id))
+                    for col, tile in enumerate(tiles):
+                        if tile != '-':
+                            Weapon_Tile(self.game, (self.rect.x+6)+38*col, (self.rect.y-(TILESIZE*5)+6)+38*row, 1, (self.groups, self.game.all_upgmenu), int(tile), ['upgrade click', {'unit id': self.unit_id, 'upgradeable': ((int(tile) in self.game.inventory) and (row == unit_row or (col == unit_col and row > unit_row)) and not int(tile) == self.unit_id)}])
             elif pg.mouse.get_just_pressed()[0] and not clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_upgmenu)
 class Upgrade_Menu(Sprite):
     def __init__(self, game, x, y):
-        basic_initiation(self, game, x, y, BLACK, False, 0, 0, TILESIZE*4, TILESIZE*3, False, (game.all_sprites, game.all_upgmenu, game.all_barracksmenu), 1)
+        basic_initiation(self, game, x, y, BLACK, False, 0, 0, TILESIZE*4, TILESIZE*5, False, (game.all_sprites, game.all_upgmenu, game.all_barracksmenu), 1)
 
 class Num(Sprite):
     def __init__(self, game, x, y, scale, groups, num):
@@ -357,10 +364,11 @@ class Wall(Sprite):
 class Battle(Sprite):
     def __init__(self, game, x, y):
         basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', 0, TILESIZE*2, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
+        self.player_units = game.units
     def update(self):
         if clicked_on_sprite(self, 'short'):
             for i in range(2):
-                Battle_Menu(self.game, i, {'player units': self.game.units, 'british units': []})
+                Battle_Menu(self.game, i, {'player units': self.player_units, 'british units': []})
 class Particle(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_particles
