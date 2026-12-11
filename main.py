@@ -21,20 +21,25 @@ class Game:
         self.playing = True
         self.clock = pg.time.Clock()
         self.text_queue = []
+        self.path_list = []
         self.units = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
         self.inventory = [1,1,1,1,1]
         self.odds_queue = [2,5,2,5,4,4,3,3,4,6,4,6,3,3,6,4,3,6,4,3,3]
         self.odd_addition_cooldown = Cooldown()
         self.odd_addition_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         self.current_odds = [1,1]
-        self.country_market = [{'name': 'France', 'shop': [1,1,2 ], 'cooldown': 10}, {'name': 'Spain', 'shop': [1,1], 'cooldown': 14}, {'name': 'Netherlands', 'shop': [1], 'cooldown': 25}, {'name': 'Portugal', 'shop': [1], 'cooldown': 26}]
+        self.country_market = [{'name': 'France', 'shop': [1,1,2 ], 'cooldown': 10, 'influence': 0, 'color': (0,0,255), 'inf limit': 124}, {'name': 'Spain', 'shop': [1,1], 'cooldown': 14, 'influence': 0, 'color': (255,255,0), 'inf limit': 106}, {'name': 'Netherlands', 'shop': [1], 'cooldown': 25, 'influence': 0, 'color': (255,128,0),'inf limit': 50}, {'name': 'Portugal', 'shop': [1], 'cooldown': 26, 'influence': 0, 'color': (0,128,0), 'inf limit': 46}]
         self.coins = 50
+        self.new_units = 0
         self.new_unit = Cooldown()
+        self.influence_limit = Cooldown()
         self.new_unit.event_time = floor(pg.time.get_ticks()/1000)
+        self.influence_limit.event_time = floor(pg.time.get_ticks()/1000)
         self.battle_cooldown = Cooldown()
         self.battle_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         self.battle_cooldown_wait = 1
         self.markets_cooldown = [Cooldown(),Cooldown(),Cooldown(),Cooldown()]
+        self.colonized = False
         for i in range(len(self.markets_cooldown)):
             self.markets_cooldown[i].event_time = floor(pg.time.get_ticks()/1000)
 
@@ -91,6 +96,7 @@ class Game:
                 if tile == '5':
                     Building(self, col, row, TILESIZE*4, TILESIZE*2, 'industries')
                 if tile == 'p':
+                    self.path_list.append([col,row])
                     BGSprite(self, col, row, PATHCOLOR)
         for row, tiles in enumerate(self.map.data):
             for col, tile in enumerate(tiles):
@@ -102,6 +108,7 @@ class Game:
             for col, tile in enumerate(tiles):
                 if tile == 'P':
                     self.player = Player(self, col, row)
+        Influence_Bars(self, 0, 0, 0, 0)
         pg.mixer.music.load(path.join(self.snd_dir, "bgmusic.mp3"))
         pg.mixer.music.play(loops=-1)
     # if the game is running, do stuff
@@ -110,8 +117,11 @@ class Game:
         while self.playing:
             self.dt = self.clock.tick(FPS) / 1000 # dt = delta time
             self.events()
-            self.update()
-            self.draw()
+            if not self.colonized:
+                self.update()
+                self.draw()
+            else:
+                self.end_screen()
     def events(self):
         for event in pg.event.get():
             # checks if you've closed the window or the game has quit
@@ -121,8 +131,6 @@ class Game:
                 if self.playing:
                     self.playing = False
                 self.running = False
-                # checking for exceptions to know whether or not the save file code is working
-
 
     def draw(self):
         self.screen.fill(BGCOLOR) # change the color of the background
@@ -147,6 +155,8 @@ class Game:
         self.all_sprites.update()
         self.odd_addition_cooldown.ticking()
         self.battle_cooldown.ticking()
+        self.new_unit.ticking()
+        self.influence_limit.ticking()
         if self.odd_addition_cooldown.delta > 40:
             self.current_odds.append(self.odds_queue[0])
             self.odds_queue.pop(0)
@@ -154,11 +164,37 @@ class Game:
         if self.battle_cooldown.delta > self.battle_cooldown_wait:
             Battle(self, 32, 32)
             self.battle_cooldown_wait = 1000
+        if self.new_unit.delta > 10 and self.inventory.count(0) > self.new_units:
+            rand_tile = choice(self.path_list)
+            New_Unit(self, rand_tile[0], rand_tile[1])
+            self.new_unit.event_time = floor(pg.time.get_ticks()/1000)
+            self.new_units += 1
+        if self.influence_limit.delta > 23:
+            self.influence_limit.event_time = floor(pg.time.get_ticks()/1000)
+            if self.country_market[0]['influence'] >= 3:
+                self.country_market[0]['influence'] -= 3
+            if self.country_market[1]['influence'] >= 2:
+                self.country_market[1]['influence'] -= 2
+            if self.country_market[2]['influence'] >= 1:
+                self.country_market[2]['influence'] -= 1
+            if self.country_market[3]['influence'] >= 1:
+                self.country_market[3]['influence'] -= 1
+
         for i in range(len(self.markets_cooldown)):
             self.markets_cooldown[i].ticking()
             if self.markets_cooldown[i].delta > self.country_market[i]['cooldown']:
                 self.markets_cooldown[i].event_time = floor(pg.time.get_ticks()/1000)
                 self.country_market[i]['shop'].append(choice(self.current_odds))
+        for i in range(4):
+            if self.country_market[i]['influence'] >= self.country_market[i]['inf limit']:
+                self.colonized = True
+                self.colonized_reason = 'i' + str(i)
+    def end_screen(self):
+        self.screen.fill(BLACK)
+        self.draw_text("GAME OVER", 100, RED, WIDTH/2, 100)
+        if self.colonized_reason[0] == 'i':
+            self.draw_text("You had too much influence from " + self.country_market[int(self.colonized_reason[1])]['name'], 50, WHITE, WIDTH/2, 220)
+        pg.display.flip()
 
 # run the game :D
 if __name__ == "__main__":

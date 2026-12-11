@@ -11,13 +11,13 @@ from math import floor
 
 vec = pg.math.Vector2
 
-unit_stats = [{"name": "Spear", "melee": 12, "range": 2, "cost": 0},
-              {"name": "Iron Sword & Bow", "melee": 8, "range": 8, "cost": 4},
-              {"name": "Old Musket & Lance", "melee": 10, "range": 15, "cost": 8},
-              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25, "cost": 15},
-              {"name": "Cavalry", "melee": 28, "range": 0, "cost": 10},
-              {"name": "Catapult", "melee": 0, "range": 22, "cost": 9},
-              {"name": "Cannons", "melee": 0, "range": 36, "cost": 14}]
+unit_stats = [{"name": "Spear", "melee": 12, "range": 2, "cost": 0, "influence": 0},
+              {"name": "Iron Sword & Bow", "melee": 8, "range": 8, "cost": 4, "influence": 12},
+              {"name": "Old Musket & Lance", "melee": 10, "range": 15, "cost": 8, "influence": 18},
+              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25, "cost": 15, "influence": 30},
+              {"name": "Cavalry", "melee": 28, "range": 0, "cost": 10, "influence": 36},
+              {"name": "Catapult", "melee": 0, "range": 22, "cost": 9, "influence": 18},
+              {"name": "Cannons", "melee": 0, "range": 36, "cost": 14, "influence": 48}]
 
 def collide_hit_rect(one, two):
     return one.hit_rect.colliderect(two.rect) # checks if colliderects are touching each other
@@ -312,6 +312,7 @@ class Weapon_Tile(Sprite):
                 for i in range(2):
                     Barracks_Menu(self.game, i)
         if 'buy on click' in self.modifiers and clicked_on_sprite(self, 'short') and self.game.coins >= unit_stats[self.weapon_id]['cost']:
+            self.game.country_market[self.modifiers[self.modifiers.index('buy on click')-1]]['influence'] += unit_stats[self.weapon_id]['influence']
             self.game.inventory.append(self.weapon_id)
             self.game.country_market[self.modifiers[self.modifiers.index('buy on click')-1]]['shop'].pop(self.game.country_market[self.modifiers[self.modifiers.index('buy on click')-1]]['shop'].index(self.weapon_id))
             self.game.coins -= unit_stats[self.weapon_id]['cost']
@@ -369,6 +370,32 @@ class Battle(Sprite):
         if clicked_on_sprite(self, 'short'):
             for i in range(2):
                 Battle_Menu(self.game, i, {'player units': self.player_units, 'british units': []})
+class New_Unit(Sprite):
+    def __init__(self, game, x, y):
+        basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*6, TILESIZE, TILESIZE, BLACK, (game.all_sprites), 1)
+    def update(self):
+        if pg.sprite.spritecollide(self, self.game.players, False):
+            self.kill()
+            self.game.new_units-=1
+            self.game.units.append(0)
+            self.game.inventory.pop(self.game.inventory.index(0))
+class Influence_Bars(Sprite):
+    def __init__(self, game, part, x, y, country):
+        self.part = part
+        self.country = country
+        if part == 0:
+            basic_initiation(self, game, 8, HEIGHT-78*2, False, 'xp_bars.png', 0, 0, 35, 74, BLACK, (game.all_sprites), 2)
+            for i in range(4):
+                Influence_Bars(game, 1, 10 + i*16, HEIGHT-30, i)
+        elif part == 1:
+            basic_initiation(self, game, x, y, game.country_market[country]['color'], False, 0, 0, 12, 20, False, (game.all_sprites), 1)
+    def update(self):
+        if self.part == 1:
+            self.set_bar()
+    def set_bar(self):
+        self.image = pg.Surface((12, self.game.country_market[self.country]['influence']))
+        self.image.fill(self.game.country_market[self.country]['color'])
+        self.rect.y = HEIGHT-30-self.game.country_market[self.country]['influence']
 class Particle(Sprite):
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_particles
