@@ -174,7 +174,7 @@ class Barracks_Menu(Sprite):
             tile_amount = 0
             for i in range(7):
                 if i in self.game.units:
-                    Unit_Card(self.game, 100 + card_amount * 144, 180, 2, (game.all_sprites, game.all_barracksmenu), i, True)
+                    Unit_Card(self.game, 100 + card_amount * 144, 180, 2, (game.all_sprites, game.all_barracksmenu), i, True, self.game.units.count(i))
                     card_amount += 1
                 if i in self.game.inventory:
                     Weapon_Tile(self.game, 100 + tile_amount * 72, 505, 2, (game.all_sprites, game.all_barracksmenu), i, ['show text'])
@@ -253,7 +253,7 @@ class Battle_Menu(Sprite):
             card_x = 0
             for i in range(7):
                 if i in stats['player units']:
-                    Unit_Card(game, 100 + card_x*TILESIZE*4, 150 + card_y * TILESIZE*6, 2, (game.all_sprites, game.all_battlemenu), i, False)
+                    Unit_Card(game, 100 + card_x*TILESIZE*4, 150 + card_y * TILESIZE*6, 2, (game.all_sprites, game.all_battlemenu), i, False, stats['player units'].count(i))
                     card_x += 1
                     if card_x == 6:
                         card_y += 1
@@ -267,7 +267,7 @@ class Battle_Menu(Sprite):
         elif part > 6:
             pass
         elif part > 3:
-            basic_initiation(self, game, 94, HEIGHT/2+(part-4)*36-36, ((part==4)*255,(part==5)*255,(part==6)*255), False, 0, 0, 120, 34, False, (game.all_sprites, game.all_battlemenu), 1)
+            basic_initiation(self, game, 94, HEIGHT/2+(part-4)*36-36, ((part==4)*255,(part==5)*255,(part==6)*255), False, 0, 0, round((self.stats['progresses'][0][self.part-4]/self.stats['limits'][0][self.part-4])*300), 34, False, (game.all_sprites, game.all_battlemenu), 1)
     def update(self):
         if self.part == 0:
             self.game.text_queue += [["BATTLE:", 50, WHITE, 200, 90]]
@@ -281,27 +281,34 @@ class Battle_Menu(Sprite):
         elif self.part > 3:
             self.image = pg.Surface((round((self.stats['progresses'][0][self.part-4]/self.stats['limits'][0][self.part-4])*300),34))
             self.image.fill(((self.part==4)*255,(self.part==5)*255,(self.part==6)*255))
-            print(self.rect.y)
+            if self.part == 4:
+                self.game.text_queue += [["Next Retreat", 20, BLACK, 160, self.rect.y]]
+            elif self.part == 5:
+                self.game.text_queue += [["Next Death", 20, BLACK, 150, self.rect.y]]
+            elif self.part == 6:
+                self.game.text_queue += [["Army Retreat", 20, BLACK, 160, self.rect.y]]
 # the unit card sprite will be used for multiple things, hence why I added so much variability in the code. Unit cards
 # show which units are in which places, like hanging out in the barracks or fighting against the British in a battle.
 class Unit_Card(Sprite):
-    def __init__(self, game, x, y, scale, groups, unit_id, upgrading_possible):
+    def __init__(self, game, x, y, scale, groups, unit_id, upgrading_possible, num):
         self.unit_id = unit_id
         self.upgrading_possible = upgrading_possible
         basic_initiation(self, game, x, y, False, 'unit_cards.png', unit_id * (TILESIZE*2), 0, TILESIZE*2, TILESIZE*3, False, groups, scale)
         # this jumble of colors is to do all of the calculations for how many units there are and how much melee and ranged
         # damage they do. It will then make number sprites on the screen representing those values.
-        for i in range(len(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id)))):
-            Num(self.game, (x + 43*scale + i*6*scale), (y + 73*scale), scale, groups, int(str(unit_stats[self.unit_id]["melee"] * self.game.units.count(self.unit_id))[i]))
-        for i in range(len(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id)))):
-            Num(self.game, (x + 43*scale + i*6*scale), (y + 83*scale), scale, groups, int(str(unit_stats[self.unit_id]["range"] * self.game.units.count(self.unit_id))[i]))
-        for i in range(len(str(self.game.units.count(self.unit_id)))):
-            Num(self.game, (x + 48*scale + i*6*scale), (y + 63*scale), scale, groups, int(str(self.game.units.count(self.unit_id))[i]))
+        for i in range(len(str(unit_stats[self.unit_id]["melee"] * num))):
+            Num(self.game, (x + 43*scale + i*6*scale), (y + 73*scale), scale, groups, int(str(unit_stats[self.unit_id]["melee"] * num)[i]))
+        for i in range(len(str(unit_stats[self.unit_id]["range"] * num))):
+            Num(self.game, (x + 43*scale + i*6*scale), (y + 83*scale), scale, groups, int(str(unit_stats[self.unit_id]["range"] * num)[i]))
+        for i in range(len(str(num))):
+            Num(self.game, (x + 48*scale + i*6*scale), (y + 63*scale), scale, groups, int(str(num)[i]))
         if upgrading_possible:
             Upgrade_Button(self.game, x, y + 194, 2, groups, unit_id)
     def update(self):
         if self.upgrading_possible:
             self.game.text_queue += [[unit_stats[self.unit_id]["name"], 15, WHITE, self.rect.x+(TILESIZE*2)*(self.scale/2), self.rect.y+(TILESIZE*3)*self.scale+TILESIZE*self.scale]]
+    def update_nums(self):
+        pass
 class Weapon_Tile(Sprite):
     def __init__(self, game, x, y, scale, groups, weapon_id, modifiers):
         self.modifiers = modifiers
@@ -391,7 +398,7 @@ class Battle(Sprite):
         self.weight_cooldown = Cooldown()
         self.weight_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         self.surrender_progresses = [[0,0,0], [0,0,0]]
-        self.surrender_limits = [[1000, 10000, int(len(self.player_units)/2)], [1000, 10000, 1]]
+        self.surrender_limits = [[1000, 1000, int(len(self.player_units)/2)], [1000, 1000, 1]]
     def update(self):
         self.weight_cooldown.ticking()
         if self.weight_cooldown.delta == 1:
@@ -399,15 +406,40 @@ class Battle(Sprite):
                 self.melee_weight += self.weight_add
             else:
                 self.range_weight += self.weight_add
-            self.weight_add += 5
+            self.weight_add += 10
             self.weight_cooldown.event_time = floor(pg.time.get_ticks()/1000)
         for m in range(2):
             for n in range(7):
-                self.surrender_progresses[floor(m/2)][0] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / 12500)
-                self.surrender_progresses[floor(m/2)][0] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / 12500)
-                self.surrender_progresses[floor(m/2)][1] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / 50000)
-                self.surrender_progresses[floor(m/2)][1] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / 50000)
-                print(self.surrender_progresses)
+                self.surrender_progresses[m][0] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / (25000+randint(0,10000)))
+                self.surrender_progresses[m][0] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / (25000+randint(0,10000)))
+                self.surrender_progresses[m][1] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / (100000+randint(0,10000)))
+                self.surrender_progresses[m][1] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / (100000+randint(0,10000)))
+            if self.surrender_progresses[m][0] >= self.surrender_limits[m][0]:
+                self.surrender_progresses[m][0] = 0
+                if m == 0:
+                    print('retreat')
+                    self.player_units.pop(randint(0, len(self.player_units)-1))
+                    print(self.game.units.count(0))
+                    print(self.player_units.count(0))
+                self.surrender_progresses[m][2] += 1
+                kill_all(self.game.all_battlemenu)
+                if self.clicked:
+                    for i in range(7):
+                        Battle_Menu(self.game, i, self.stats)
+            if self.surrender_progresses[m][1] >= self.surrender_limits[m][1]:
+                self.surrender_progresses[m][1] = 0
+                dead = randint(0, len(self.player_units)-1)
+                if m == 0:
+                    print('dead')
+                    self.game.units.pop(self.game.units.index(self.player_units[dead]))
+                    self.player_units.pop(dead)
+                    print(self.game.units.count(0))
+                    print(self.player_units.count(0))
+                self.surrender_progresses[m][2] += 1
+                kill_all(self.game.all_battlemenu)
+                if self.clicked:
+                    for i in range(7):
+                        Battle_Menu(self.game, i, self.stats)
         self.total_weight = self.melee_weight + self.range_weight
         self.stats = {'player units': self.player_units,
                       'british units': self.british_units,
@@ -415,7 +447,7 @@ class Battle(Sprite):
                       'progresses': self.surrender_progresses,
                       'limits': self.surrender_limits}
         if clicked_on_sprite(self, 'short'):
-            for i in range(6):
+            for i in range(7):
                 Battle_Menu(self.game, i, self.stats)
             self.clicked = True
         if len(self.game.all_battlemenu) != 0 and self.clicked:
