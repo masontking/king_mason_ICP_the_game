@@ -171,14 +171,14 @@ class Game:
             self.new_units += 1
         if self.influence_limit.delta > 23:
             self.influence_limit.event_time = floor(pg.time.get_ticks()/1000)
-            if self.country_market[0]['influence'] >= 3:
-                self.country_market[0]['influence'] -= 3
-            if self.country_market[1]['influence'] >= 2:
-                self.country_market[1]['influence'] -= 2
-            if self.country_market[2]['influence'] >= 1:
-                self.country_market[2]['influence'] -= 1
-            if self.country_market[3]['influence'] >= 1:
-                self.country_market[3]['influence'] -= 1
+            if self.country_market[0]['influence'] >= 5:
+                self.country_market[0]['influence'] -= 5
+            if self.country_market[1]['influence'] >= 4:
+                self.country_market[1]['influence'] -= 4
+            if self.country_market[2]['influence'] >= 2:
+                self.country_market[2]['influence'] -= 2
+            if self.country_market[3]['influence'] >= 2:
+                self.country_market[3]['influence'] -= 2
 
         for i in range(len(self.markets_cooldown)):
             self.markets_cooldown[i].ticking()

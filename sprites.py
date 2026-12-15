@@ -12,12 +12,12 @@ from math import floor
 vec = pg.math.Vector2
 
 unit_stats = [{"name": "Spear", "melee": 12, "range": 2, "cost": 0, "influence": 0},
-              {"name": "Iron Sword & Bow", "melee": 8, "range": 8, "cost": 4, "influence": 12},
-              {"name": "Old Musket & Lance", "melee": 10, "range": 15, "cost": 8, "influence": 18},
-              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25, "cost": 15, "influence": 30},
-              {"name": "Cavalry", "melee": 28, "range": 0, "cost": 10, "influence": 36},
-              {"name": "Catapult", "melee": 0, "range": 22, "cost": 9, "influence": 18},
-              {"name": "Cannons", "melee": 0, "range": 36, "cost": 14, "influence": 48}]
+              {"name": "Iron Sword & Bow", "melee": 8, "range": 8, "cost": 4, "influence": 10},
+              {"name": "Old Musket & Lance", "melee": 10, "range": 15, "cost": 8, "influence": 15},
+              {"name": "Improved Musket with Bayonet", "melee": 10, "range": 25, "cost": 15, "influence": 24},
+              {"name": "Cavalry", "melee": 28, "range": 0, "cost": 10, "influence": 30},
+              {"name": "Catapult", "melee": 0, "range": 22, "cost": 9, "influence": 13},
+              {"name": "Cannons", "melee": 0, "range": 36, "cost": 14, "influence": 30}]
 
 def collide_hit_rect(one, two):
     return one.hit_rect.colliderect(two.rect) # checks if colliderects are touching each other
@@ -246,6 +246,7 @@ class Industry_Menu(Sprite):
 class Battle_Menu(Sprite):
     def __init__(self, game, part, stats):
         self.part = part
+        self.stats = stats
         if part == 0:
             basic_initiation(self, game, 80, 80, GRAY, False, 0, 0, (WIDTH - 160), (HEIGHT - 160), False, (game.all_sprites, game.all_battlemenu), 1)
             card_y = 0
@@ -259,12 +260,28 @@ class Battle_Menu(Sprite):
                         card_x = 0
         elif part == 1:
             basic_initiation(self, game, WIDTH - (80 + TILESIZE), 80, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*4, TILESIZE, TILESIZE, False, (game.all_sprites, game.all_battlemenu), 1)
+        elif part == 2:
+            basic_initiation(self, game, 90, HEIGHT/2 - TILESIZE*1.5+8, WHITE, False, 0, 0, 308, TILESIZE*3+16, False, (game.all_sprites, game.all_battlemenu), 1)
+        elif part == 3:
+            basic_initiation(self, game, WIDTH-394, HEIGHT/2 - TILESIZE*1.5+8, WHITE, False, 0, 0, 308, TILESIZE*3+16, False, (game.all_sprites, game.all_battlemenu), 1)
+        elif part > 6:
+            pass
+        elif part > 3:
+            basic_initiation(self, game, 94, HEIGHT/2+(part-4)*36-36, ((part==4)*255,(part==5)*255,(part==6)*255), False, 0, 0, 120, 34, False, (game.all_sprites, game.all_battlemenu), 1)
     def update(self):
         if self.part == 0:
             self.game.text_queue += [["BATTLE:", 50, WHITE, 200, 90]]
+            self.game.text_queue += [[("Range: " + str(self.stats["weighting"][1]) + "%"), 30, WHITE, WIDTH/2, HEIGHT/2 + 15]]
+            self.game.text_queue += [[("Melee: " + str(self.stats["weighting"][0]) + "%"), 30, WHITE, WIDTH/2, HEIGHT/2 - 15]]
         if self.part == 1:
             if clicked_on_sprite(self, 'short'):
                 kill_all(self.game.all_battlemenu)
+        if self.part > 6:
+            pass
+        elif self.part > 3:
+            self.image = pg.Surface((round((self.stats['progresses'][0][self.part-4]/self.stats['limits'][0][self.part-4])*300),34))
+            self.image.fill(((self.part==4)*255,(self.part==5)*255,(self.part==6)*255))
+            print(self.rect.y)
 # the unit card sprite will be used for multiple things, hence why I added so much variability in the code. Unit cards
 # show which units are in which places, like hanging out in the barracks or fighting against the British in a battle.
 class Unit_Card(Sprite):
@@ -366,10 +383,48 @@ class Battle(Sprite):
     def __init__(self, game, x, y):
         basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', 0, TILESIZE*2, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
         self.player_units = game.units
+        self.british_units = [2,2,4,6]
+        self.range_weight = 100
+        self.melee_weight = 100
+        self.weight_add = 5
+        self.clicked = False
+        self.weight_cooldown = Cooldown()
+        self.weight_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        self.surrender_progresses = [[0,0,0], [0,0,0]]
+        self.surrender_limits = [[1000, 10000, int(len(self.player_units)/2)], [1000, 10000, 1]]
     def update(self):
+        self.weight_cooldown.ticking()
+        if self.weight_cooldown.delta == 1:
+            if randint(1,2) == 2:
+                self.melee_weight += self.weight_add
+            else:
+                self.range_weight += self.weight_add
+            self.weight_add += 5
+            self.weight_cooldown.event_time = floor(pg.time.get_ticks()/1000)
+        for m in range(2):
+            for n in range(7):
+                self.surrender_progresses[floor(m/2)][0] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / 12500)
+                self.surrender_progresses[floor(m/2)][0] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / 12500)
+                self.surrender_progresses[floor(m/2)][1] += unit_stats[n]['melee'] * self.player_units.count(n) * (self.melee_weight / 50000)
+                self.surrender_progresses[floor(m/2)][1] += unit_stats[n]['range'] * self.player_units.count(n) * (self.range_weight / 50000)
+                print(self.surrender_progresses)
+        self.total_weight = self.melee_weight + self.range_weight
+        self.stats = {'player units': self.player_units,
+                      'british units': self.british_units,
+                      'weighting': [int(self.melee_weight/self.total_weight*100), int(self.range_weight/self.total_weight*100)],
+                      'progresses': self.surrender_progresses,
+                      'limits': self.surrender_limits}
         if clicked_on_sprite(self, 'short'):
-            for i in range(2):
-                Battle_Menu(self.game, i, {'player units': self.player_units, 'british units': []})
+            for i in range(6):
+                Battle_Menu(self.game, i, self.stats)
+            self.clicked = True
+        if len(self.game.all_battlemenu) != 0 and self.clicked:
+            self.update_stats()
+        else:
+            self.clicked = False
+    def update_stats(self):
+        for menu_sprite in self.game.all_battlemenu:
+            menu_sprite.stats = self.stats
 class New_Unit(Sprite):
     def __init__(self, game, x, y):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*6, TILESIZE, TILESIZE, BLACK, (game.all_sprites), 1)
@@ -396,108 +451,6 @@ class Influence_Bars(Sprite):
         self.image = pg.Surface((12, self.game.country_market[self.country]['influence']))
         self.image.fill(self.game.country_market[self.country]['color'])
         self.rect.y = HEIGHT-30-self.game.country_market[self.country]['influence']
-class Particle(Sprite):
-    def __init__(self, game, x, y):
-        self.groups = game.all_sprites, game.all_particles
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.image = pg.Surface((TILESIZE/8,TILESIZE/8))
-        self.image.fill(YELLOW)
-        self.rect = self.image.get_rect()
-        self.vx, self.vy = 0,0
-        self.x = x
-        self.y = y
-        self.countdown = Cooldown()
-        self.countdown.event_time = floor(pg.time.get_ticks()/1000)
-        self.speedX = 2 * (randint(-20, 20)/10)
-        self.speedY = 2 * (randint(-20, 20)/10)
-        self.rect.x = self.x
-        self.rect.y = self.y
-    def update(self):
-        self.countdown.ticking()
-        self.rect.x += self.speedX
-        self.rect.y += self.speedY
-        if self.countdown.delta > 1:
-            self.kill()
-
-
-class Mob(Sprite):
-    def __init__(self, game, x, y):
-        self.groups = game.all_sprites, game.all_mobs
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png")) # get the image from the spritesheet
-        self.image = self.spritesheet.get_image(0,TILESIZE*2,TILESIZE,TILESIZE) # set sprite's image
-        self.speed = 1
-        self.rect = self.image.get_rect()
-        self.hit_rect = MOB_HIT_RECT
-        self.vel = vec(1,1)
-        self.pos = vec(x*TILESIZE,y*TILESIZE)
-        self.last_update = 0
-        self.current_frame = 0
-        self.load_images()
-        print("initiated mob")
-        print(self.rect.x)
-        print(self.rect.y)
-    def animate(self):
-        # use the time element to get now
-        now = pg.time.get_ticks()
-        if now - self.last_update > 350:
-            self.last_update = now
-            self.current_frame = (self.current_frame + 1) % len(self.idle_frames) # go to the next frame
-            bottom = self.rect.bottom
-            self.image = self.idle_frames[self.current_frame]
-            self.image.set_colorkey(BLACK)
-            self.rect.bottom = bottom
-    def load_images(self): # load in the frames
-        self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*2,TILESIZE, TILESIZE),
-                            self.spritesheet.get_image(TILESIZE,TILESIZE*2,TILESIZE, TILESIZE)
-                            ]
-    
-    def update(self):
-        self.animate()
-        self.pos += self.vel * self.game.dt * MOB_SPEED
-        self.hit_rect.centerx = self.pos.x
-        collide_with_walls(self, self.game.all_walls,'x','mob')
-        self.hit_rect.centery = self.pos.y
-        collide_with_walls(self, self.game.all_walls,'y','mob')
-        self.rect.center = self.hit_rect.center
-class Coin(Sprite):
-    def __init__(self, game, x, y):
-        self.groups = game.all_sprites, game.all_coins
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png")) # get the image from the spritesheet
-        self.image = self.spritesheet.get_image(0,TILESIZE*3,TILESIZE,TILESIZE) # set sprite's image
-        self.rect = self.image.get_rect()
-        self.vx, self.vy = 0,0
-        self.x = x*TILESIZE
-        self.y = y*TILESIZE
-        self.pos = vec(x*TILESIZE,y*TILESIZE)
-        self.last_update = 0
-        self.current_frame = 0
-        self.load_images()
-    def animate(self):
-        # use the time element to get now
-        now = pg.time.get_ticks()
-        if now - self.last_update > 350:
-            self.last_update = now
-            self.current_frame = (self.current_frame + 1) % len(self.idle_frames) # go to the next frame
-            bottom = self.rect.bottom
-            self.image = self.idle_frames[self.current_frame]
-            self.image.set_colorkey(BLACK)
-            self.rect.bottom = bottom
-    def load_images(self): # load in the frames
-        self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*3,TILESIZE, TILESIZE),
-                            self.spritesheet.get_image(TILESIZE,TILESIZE*3,TILESIZE, TILESIZE),
-                            self.spritesheet.get_image(TILESIZE*2,TILESIZE*3,TILESIZE, TILESIZE),
-                            self.spritesheet.get_image(TILESIZE*3,TILESIZE*3,TILESIZE, TILESIZE)
-                            ]
-    def update(self):
-        self.animate()
-        self.rect.x = self.pos.x
-        self.rect.y = self.pos.y
-
 
 class BGSprite(Sprite): # this is for sprites that don't have a function. They are just there for asthetics.
     def __init__(self, game, x, y, color):
