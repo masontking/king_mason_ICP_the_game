@@ -440,6 +440,7 @@ class Battle(Sprite):
         basic_initiation(self, game, x, y, False, 'spritesheet_brit.png', 0, TILESIZE*2, TILESIZE, TILESIZE, GRAY, game.all_sprites, 1)
         # self.player_units = game.units
         # for some reason, ^ this line of code was binding the 2 lists together and i don't know why...
+        # defining all the variables that must be stored in the battle sprite
         self.player_units = []
         for i in game.units:
             self.player_units.append(i)
@@ -461,6 +462,7 @@ class Battle(Sprite):
         self.show_cooldown.event_time = 0
     def update(self):
         self.weight_cooldown.ticking()
+        # changes the weight of melee and range damage
         if self.weight_cooldown.delta == 1:
             if randint(1,2) == 2:
                 self.melee_weight += self.weight_add
@@ -501,6 +503,8 @@ class Battle(Sprite):
     def update_stats(self):
         for menu_sprite in self.game.all_battlemenu:
             menu_sprite.stats = self.stats
+    # this changes the retreat and unit death bars based on how much damage your units do and the weight of
+    # the melee damage and ranged damage.
     def count(self):
         for m in range(2):
             if m == 0:
@@ -516,6 +520,7 @@ class Battle(Sprite):
                 unit_list = self.british_units
             else:
                 unit_list = self.player_units
+            # these next lines all check if the bars are filled up and change things if they are.
             if self.surrender_progresses[m][0] >= self.surrender_limits[m][0]:
                 self.surrender_progresses[m][0] = 0
                 if m == 0:
@@ -562,6 +567,7 @@ class Battle(Sprite):
                     for i in range(2):
                         Battle_Menu(self.game, i, self.stats)
                     Battle_Menu(self.game, 10, self.stats)
+# this sprite is for the guys with the + sign
 class New_Unit(Sprite):
     def __init__(self, game, x, y):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', TILESIZE*7, TILESIZE*6, TILESIZE, TILESIZE, BLACK, (game.all_sprites), 1)
@@ -589,10 +595,11 @@ class Influence_Bars(Sprite):
         self.image.fill(self.game.country_market[self.country]['color'])
         self.rect.y = HEIGHT-30-self.game.country_market[self.country]['influence']
 
-class BGSprite(Sprite): # this is for sprites that don't have a function. They are just there for asthetics.
+class BGSprite(Sprite): # this is for tiles that don't have a function. They are just there for asthetics.
     def __init__(self, game, x, y, color):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, color, False, 0, 0, TILESIZE, TILESIZE, False, game.all_sprites, 1)
 
+# this one is for the buildings
 class Building(Sprite):
     def __init__(self, game, x, y, sheet_x, sheet_y, building):
         basic_initiation(self, game, x*TILESIZE, y*TILESIZE, False, 'spritesheet_brit.png', sheet_x, sheet_y, TILESIZE*2, TILESIZE*2, BLACK, (game.all_sprites, game.all_buildings, eval('game.all_' + building)), 1)
